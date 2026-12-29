@@ -42,13 +42,40 @@
         const ham = await crypto.subtle.importKey('raw', new TextEncoder().encode(kod), 'PBKDF2', false, ['deriveKey'])
         const tuz = Uint8Array.from(atob(AYAR.tuz), (c) => c.charCodeAt(0))
         const anahtar = await crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: tuz, iterations: AYAR.tur }, ham, { name: 'AES-GCM', length: 256 }, false, ['decrypt'])
-        const { stil, betik } = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: veri.subarray(0, 12) }, anahtar, veri.subarray(12))))
+        const coz = async (b) => new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.subarray(0, 12) }, anahtar, b.subarray(12)))
+        const { stil, betik, paketler } = JSON.parse(new TextDecoder().decode(await coz(veri)))
         try { localStorage.setItem(KOD, kod) } catch { /* Kayıt kapalıysa linkle yine açılır. */ }
+        resimleriKur(paketler, coz)
         bul('kapi').remove()
         bul('kapi-stili').remove()
         document.head.append(Object.assign(document.createElement('style'), { textContent: stil }))
         document.body.append(Object.assign(document.createElement('script'), { type: 'module', textContent: betik }))
       }
+      // Resimler ekrana gelince iner. Boşta kalan zamanda ötekiler de sırayla iner; hepsi bitince oyun internetsiz açılacak biçimde kaydedilir.
+      function resimleriKur(paketler, coz) {
+        const acilan = new Map()
+        const bekle = (ms) => new Promise((t) => setTimeout(t, ms))
+        const indir = async (ad) => {
+          for (let sure = 1000; ; sure = Math.min(15000, sure * 2)) {
+            try {
+              const r = await fetch('./' + ad)
+              if (!r.ok) throw new Error('ag')
+              const b = await coz(new Uint8Array(await r.arrayBuffer()))
+              const boy = new DataView(b.buffer).getUint32(0, true)
+              let yer = 4 + boy
+              return new Map(JSON.parse(new TextDecoder().decode(b.subarray(4, yer))).map(([yol, n]) => [yol, URL.createObjectURL(new Blob([b.subarray(yer, (yer += n))], { type: yol.endsWith('.svg') ? 'image/svg+xml' : 'image/webp' }))]))
+            } catch { await bekle(sure) }
+          }
+        }
+        const paketAc = (ad) => acilan.get(ad) ?? acilan.set(ad, indir(ad)).get(ad)
+        globalThis.RESIM_GETIR = async (yol) => (await paketAc(paketler[yol])).get(yol)
+        void (async () => {
+          await bekle(4000)
+          for (const ad of new Set(Object.values(paketler))) await paketAc(ad)
+          cevrimdisi()
+        })()
+      }
+      const cevrimdisi = () => navigator.serviceWorker?.register('./sw.js').then(() => navigator.storage?.persist?.()).catch(() => undefined)
       const dene = (kod) => ac(kod).catch((h) => {
         bul('kapi').hidden = false
         bul('soz').textContent = !kod ? '' : h.message === 'ag' ? 'İnternet yok ya da çok yavaş. Biraz sonra yeniden dene.' : 'Bu kod tutmadı. Linki atandan yenisini iste.'
@@ -59,7 +86,6 @@
       else bul('kapi').hidden = false
       // iPhone tanım dosyası görürse kodu olmayan adresi kaydeder; ona yalnız simge ve bu adres verilir.
       if (!/iPhone|iPad|iPod/.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent))) document.head.append(Object.assign(document.createElement('link'), { rel: 'manifest', href: './uygulama.webmanifest' }))
-      navigator.serviceWorker?.register('./sw.js').then(() => navigator.storage?.persist?.()).catch(() => undefined)
     </script>
   </body>
 </html>

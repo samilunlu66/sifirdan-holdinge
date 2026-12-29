@@ -1,5 +1,5 @@
 // Bütün oyunu telefona indirir: sonra internetsiz açılır. Liste ve sürüm derlemede yazılır (vite.config.ts > web).
-const SURUM = 'ffd4c843cab7'
+const SURUM = 'b360f2e15017'
 const DOSYALAR = JSON.parse('["./","./oyun.bin","./uygulama.webmanifest","./simge-180.png","./simge-192.png","./simge-512.png"]')
 const ON_EK = 'oyun-'
 
